@@ -1,27 +1,60 @@
 [![English](https://img.shields.io/badge/README-English-24292f?style=for-the-badge)](./README.md) [![한국어](https://img.shields.io/badge/README-%ED%95%9C%EA%B5%AD%EC%96%B4-24292f?style=for-the-badge)](./README.ko.md)
 
-# Timetable Genie
+# Timetable Genie — University Timetable Generator (대학 시간표 자동 생성기)
 
-**Turn a course list into timetable options that reflect your priorities.**
+**A Java Swing desktop app that reads a university course-list spreadsheet (`.xlsx`) and ranks up to five timetable candidates from the courses and scheduling preferences you choose. 개설 과목 엑셀에서 수강신청 시간표 후보를 조합·점수화해 추천하는 대학 시간표 생성기입니다.**
 
-Timetable Genie is a Java Swing desktop application made as a Java Programming course project. It reads a university course-list spreadsheet, lets students choose courses and scheduling preferences, and displays up to five ranked timetable candidates.
+Timetable Genie was built as a Java Programming course project. It explores course combinations with recursive backtracking, scores each valid schedule by your preference order (Monday/Friday off, avoiding first-period classes, required major or general courses, maximum credits), and shows the top results as A–E.
 
-It is a **planning tool**, not an automatic course-registration service. The current generator scores valid combinations rather than selecting them purely at random.
+It is a **planning tool** for comparing 시간표 before course registration, not an automatic registration service. Despite the occasional "random recommender" label, the engine ranks combinations by score rather than drawing them at random.
 
-## What it does
+<p>
+  <img src="https://img.shields.io/badge/Java-Swing-E76F00?logo=openjdk&logoColor=white" alt="Java Swing">
+  <img src="https://img.shields.io/badge/dependencies-none%20(JDK%20only)-2ea44f" alt="No external dependencies">
+  <img src="https://img.shields.io/badge/input-.xlsx%20course%20list-217346" alt="Input: .xlsx course list">
+  <img src="https://img.shields.io/badge/algorithm-backtracking%20%2B%20scoring-6f42c1" alt="Backtracking and scoring">
+  <img src="https://img.shields.io/badge/type-course%20project-lightgrey" alt="Course project">
+</p>
 
-| Area | In the application |
+## Features
+
+| Area | What the application does |
 | --- | --- |
-| Course import | Load an `.xlsx` course list using a parser built with the Java standard library |
-| Search & filters | Search by name; filter by department, year, course category and credits |
-| Required courses | Mark selected courses as mandatory and detect schedule conflicts |
-| Preferences | Set a maximum credit load; prefer Mondays/Fridays off, fewer early classes, or required course categories |
-| Recommendations | Generate, score, de-duplicate and display up to five timetable candidates (A–E) |
-| Review | View a Monday–Friday timetable, course details and up to five alternative courses |
+| Course import | Loads an `.xlsx` course list with a parser written on the JDK's `java.util.zip` and `javax.xml.parsers` APIs |
+| Search & filters | Searches by course name; filters by department, academic year (1–5), course category (`전필`, `전선`, `교필`, `교선`) and credits |
+| Required courses | Marks selected courses with **★필수** so they appear in every candidate, and warns when two required courses overlap |
+| Preferences | Sets a maximum credit load (spinner, default 18, range 1–30); checks **월요일 공강** / **금요일 공강**; orders the strategies **최대학점**, **1교시 배척**, **전필 우선**, **교필 우선** with **▲ 위로 / ▼ 아래로** |
+| Recommendations | Generates combinations in a background thread, scores them, drops near-duplicate schedules and lists up to five candidates (A–E) with credits and score |
+| Review | Draws a Monday–Friday grid (09:00–18:00); clicking a course cell shows its details and up to five alternatives from the same department and category |
 
-## Run locally
+## How it works
 
-**Requirements:** JDK installed and available as `javac` and `java` on your PATH. The application uses Swing and Java's built-in XML/ZIP APIs; no Maven, Gradle or external libraries are required.
+```mermaid
+flowchart TD
+    A["Load .xlsx course list"] --> B["Parse first worksheet<br/>(department, year, category, code, name, credits, instructor, time)"]
+    B --> C["Search and filter courses"]
+    C --> D["Add courses and mark ★필수"]
+    D --> E{"Required courses<br/>overlap?"}
+    E -- yes --> F["Conflict warning,<br/>adjust selection"]
+    F --> D
+    E -- no --> G["Group optional courses by<br/>department, base name, day, start time"]
+    G --> H["Backtracking DFS<br/>(skip on time conflict or over max credits,<br/>stop at 300 candidates)"]
+    H --> I["Score by strategy order,<br/>credits and course count"]
+    I --> J["Sort, drop schedules sharing<br/>80% or more courses, keep top 5"]
+    J --> K["Show A–E on the weekly grid<br/>with details and alternatives"]
+```
+
+Scoring details from `Engine.calcScore`:
+
+- Every schedule starts at 50 points.
+- Each strategy gets a weight of `(number of strategies − position) × 10`, so strategies listed higher count more. Checked day-off options are placed ahead of the ordered strategy list.
+- A schedule with no class starting at or before 09:00 gets 5 extra points, plus `credits × 3` and `course count × 5`.
+- Ties are broken by more courses, then by more credits.
+- Two schedules count as near-duplicates when at least 80% of the larger one shares the same course name, day and start time.
+
+## Quickstart
+
+**Requirements:** a JDK with `javac` and `java` on your PATH, and a graphical desktop. Swing, ZIP and XML handling come from the JDK, so no Maven, Gradle or external libraries are needed.
 
 ```bash
 git clone https://github.com/homesweetlove/timetable-genie.git
@@ -30,22 +63,18 @@ javac -encoding UTF-8 TimetableApp.java
 java TimetableApp
 ```
 
-The app opens a desktop window. A graphical desktop environment is required.
-
-## How to use it
+### Usage
 
 1. Click **엑셀 파일 불러오기 (.xlsx)** to import a course file.
-2. Search or filter the available courses, select the ones you want, then click **추가 ▼**.
-3. In the selected-course table, check **★필수** for courses that must appear in every recommended timetable.
-4. Choose the maximum number of credits and adjust day-off checkboxes and strategy order using **▲ 위로 / ▼ 아래로**.
-5. Click **시간표 생성**, then select recommendation A–E to inspect its timetable.
-6. Click a course cell to see the course details and alternatives.
-
-When two mandatory courses overlap, the app displays a conflict warning and asks you to change the selection.
+2. Search or filter the course list, select courses, then click **추가 ▼**.
+3. In the selected-course table, check **★필수** for courses that must be included.
+4. Set the maximum credits, tick the Monday/Friday day-off boxes, and reorder strategies with **▲ 위로 / ▼ 아래로**.
+5. Click **시간표 생성**, then pick recommendation A–E to view its timetable.
+6. Click a course cell to see course details and alternative courses.
 
 ## Spreadsheet format
 
-The current importer reads the **first worksheet** of an `.xlsx` file. It skips the first row and expects the following positions, rather than detecting column names automatically:
+The importer reads the first worksheet (`xl/worksheets/sheet1.xml`, or the first sheet entry it finds). It skips the first row and reads fixed column positions instead of detecting header names:
 
 | Excel column | Expected value |
 | --- | --- |
@@ -55,25 +84,25 @@ The current importer reads the **first worksheet** of an `.xlsx` file. It skips 
 | D | Course code |
 | E | Course name |
 | F | Credits (number) |
-| G | Unused by the current parser |
+| G | Unused by the parser |
 | H | Instructor |
-| I | Day, time and optionally room in the source timetable notation |
+| I | Day, time and optionally room, e.g. `월1-2(09:00-10:30)(101호)` |
 
-For column I, the parser recognizes strings with a Korean weekday and a range such as `월1-2(09:00-10:30)(101호)`. Its pattern is specific to the original course-list format; differently formatted exports may need editing before import. Rows missing a supported meeting time or numeric credit value are skipped.
+Column I must contain a Korean weekday followed later by a parenthesized `HH:MM-HH:MM` range. Rows with fewer than 9 columns, an unreadable credit value, or no recognizable meeting time are skipped, as are rows whose department cell is empty, repeats the header, or starts with `*` or `2026`.
 
-No sample university course data is bundled with this repository. Use a spreadsheet whose contents you are authorized to access and share.
+No sample course data is bundled. Use a spreadsheet you are authorized to access and share.
 
-## How recommendations work
+## Tech Stack
 
-- The generator groups course options, then explores combinations using recursive backtracking.
-- It checks overlapping time slots and the maximum-credit limit when including optional courses.
-- It gives additional points based on selected strategies and their order, plus the number of courses and credits.
-- It ranks generated candidates, filters schedules with substantial overlap, then shows at most five results.
-- When inspecting a course, alternatives are selected from other course codes in the **same department and category**. These are suggestions, not guaranteed equivalents.
+| Layer | Technology |
+| --- | --- |
+| Language | Java |
+| UI | Java Swing (`JFrame`, `JTable`, `JList`, `JSpinner`), system look and feel |
+| Spreadsheet parsing | `java.util.zip.ZipFile` + `javax.xml.parsers` (DOM), no Apache POI |
+| Scheduling | Recursive backtracking (DFS) over grouped course sections, weighted scoring, similarity-based de-duplication |
+| Build | `javac` / `java` directly, no build tool |
 
-See [`TimetableApp.java`](./TimetableApp.java) for the complete GUI, parser and scheduling engine.
-
-## Project layout
+## Repository Structure
 
 ```text
 timetable-genie/
@@ -82,14 +111,15 @@ timetable-genie/
 └── README.ko.md        # 한국어
 ```
 
-## Known limitations
+## Known Limitations
 
-- Import is tailored to one spreadsheet layout and handles a single recognized meeting-time entry per row.
-- The timetable grid displays Monday through Friday, 09:00–18:00. Classes outside that view may not appear on the grid as expected.
-- Generation examines a capped set of combinations; the top five are **not a mathematical guarantee of a global optimum** for large inputs.
-- Recommendations do not check university enrollment capacity, prerequisites, real-time registration results or academic policies.
-- This is a desktop course project, not an official university integration or registration platform.
+- Import targets one spreadsheet layout and reads a single recognized meeting time per row.
+- The grid shows Monday–Friday, 09:00–18:00. Saturday classes can be parsed, but they are not drawn on the grid, and classes outside those hours may not appear as expected.
+- Search stops after 300 candidate schedules, so the top five are not a guaranteed global optimum for large inputs.
+- Alternative courses share the department and category only; they are not guaranteed equivalents.
+- Enrollment capacity, prerequisites, real-time registration results and academic policies are not checked.
+- This is a desktop course project, not an official university system.
 
-## Project background
+## Project Background
 
-The aim was to reduce the repeated manual work of comparing possible class schedules while practising Java GUI development, file parsing and a backtracking search algorithm. AI assistance used during portions of the original source-code development is noted in the source comments.
+The project set out to cut the repeated manual work of comparing possible class schedules while practising Java GUI development, spreadsheet parsing and backtracking search. Source comments mark the parts written with AI assistance.
