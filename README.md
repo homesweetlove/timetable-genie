@@ -1,4 +1,12 @@
-[![English](https://img.shields.io/badge/README-English-24292f?style=for-the-badge)](./README.md) [![한국어](https://img.shields.io/badge/README-%ED%95%9C%EA%B5%AD%EC%96%B4-24292f?style=for-the-badge)](./README.ko.md)
+<p align="center">
+  <strong>English</strong> |
+  <a href="./README.ko.md">한국어</a> |
+  <a href="./README.ja.md">日本語</a> |
+  <a href="./README.zh-CN.md">简体中文</a> |
+  <a href="./README.es.md">Español</a> |
+  <a href="./README.de.md">Deutsch</a> |
+  <a href="./README.fr.md">Français</a>
+</p>
 
 # Timetable Genie — University Timetable Generator (대학 시간표 자동 생성기)
 
@@ -108,7 +116,12 @@ No sample course data is bundled. Use a spreadsheet you are authorized to access
 timetable-genie/
 ├── TimetableApp.java   # Swing UI, XLSX reader, scheduling engine
 ├── README.md           # English
-└── README.ko.md        # 한국어
+├── README.ko.md        # 한국어
+├── README.ja.md        # 日本語
+├── README.zh-CN.md     # 简体中文
+├── README.es.md        # Español
+├── README.de.md        # Deutsch
+└── README.fr.md        # Français
 ```
 
 ## Known Limitations
